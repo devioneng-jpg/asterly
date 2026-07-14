@@ -16,13 +16,13 @@
     "eval:extraction": "tsx evals/extraction-eval.ts"
   },
   "dependencies": {
-    "@ai-sdk/react": "^4.0.23",
+    "@ai-sdk/react": "^4.0.27",
     "@upstash/redis": "^1.38.0",
     "ai": "^7.0.22",
-    "braintrust": "3.21.0",
+    "braintrust": "3.22.0",
     "next": "16.2.10",
-    "react": "19.2.4",
-    "react-dom": "19.2.4",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
     "zod": "^4.4.3"
   },
   "devDependencies": {

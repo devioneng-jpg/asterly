@@ -10,19 +10,63 @@ Asterly addresses this by extracting structured facts from the customer’s curr
 
 Asterly is supported by an extensible knowledge base that can grow alongside the product, its customers, and its support processes.
 
+
+
 ## Architecture
 
-```text
-Next.js chat (AI SDK useChat)
-  → Next.js /api/chat (Vercel AI Gateway fact extraction)
-    → FastAPI /analyze (validated facts only)
-      → deterministic policy, retrieval, and mock tools
-        → docs/*.md
+```mermaid
+flowchart LR
+    User([Customer])
+
+    subgraph Web["Next.js Application"]
+        UI["Support Chat UI"]
+        API["/api/chat"]
+        Guard["Rate Limiting<br/>Origin + Session Protection"]
+        LLM["LLM via Vercel AI Gateway"]
+    end
+
+    subgraph Analyzer["FastAPI Support Analyzer"]
+        Coordinator["Issue Coordinator"]
+        Classifier["Deterministic Classification"]
+        Policy["Policy + Escalation Rules"]
+        Retrieval["Knowledge Retrieval"]
+        Tools["Mock Support Tools"]
+    end
+
+    Docs[("Approved Support Docs")]
+    Redis[("Upstash Redis")]
+    Braintrust[("Braintrust Tracing")]
+
+    User --> UI
+    UI --> API
+    API --> Guard
+    Guard --> Redis
+    Guard --> LLM
+    API -.->|"AI traces, latency + usage"| Braintrust
+
+    LLM -->|"Extract validated facts"| Coordinator
+
+    Coordinator --> Classifier
+    Coordinator --> Policy
+    Coordinator --> Retrieval
+    Coordinator --> Tools
+
+    Retrieval --> Docs
+
+    Classifier --> Coordinator
+    Policy --> Coordinator
+    Retrieval --> Coordinator
+    Tools --> Coordinator
+
+    Coordinator -->|"Grounded analysis"| LLM
+    LLM -->|"Streamed response"| UI
+
+
 ```
 
-The model extracts facts and writes the customer-facing response. Deterministic Python
-code alone controls classification, source, priority, safety boundaries, team, severity,
-and escalation. Missing high-risk facts are represented as unknown and sent to human review.
+
+
+GPT 5 Mini extracts explicit case facts and writes the final response, while deterministic Python code controls classification, severity, routing, escalation, retrieval, and safety boundaries. This model was picked because the job is fairly narrow: extracting facts from customer messages, making one tool call, and writing a response.
 
 ## Deterministic policy boundary
 
@@ -30,6 +74,12 @@ The AI SDK tool accepts only case facts and short evidence excerpts. It does not
 fields such as `team`, `severity`, or `escalate`. [`app/policy.py`](app/policy.py) applies
 ordered rules and returns a traceable `rule_id`, reason, routing team, severity, and
 clarification requirement.
+
+## Production Considerations
+
+1. RAG Pipeline - in many enterprise organizations, a knowledge base will have many more documents and edge cases the system must handle. In a production deployment, I'm building a RAG pipeline that supports this agent for a few reasons. One, so that every response is grounded in information from the knowledge base. This allows the agent to have relevant product and policy context. Two, so the response generated can be as accurate as possible and allow for fewer turns in responses.
+2. Human-in-the-loop Review - In many customer support use cases, there are instances where it just makes sense to have humans in the loop. This could be for information related to privacy, returns, or protecting reputational risk. The best part is having a classification component that allows us to decide what that would be. In many customer support use cases, we want to protect the customer experience and reduce avoidable damage to NPS or CSAT. Classification is a great start, but alone there's a chance that it isn't enough. This is why the human is important.
+3. User Identity and Contextual Memory - "Are you following up on your most recent order?" - By building in user identity and contextual memory, you can cut down on system clarification and personalize support without having to guess. In most cases, solutions are built by making sure a user is verified, evaluating recent support interactions, and allowing for scoped retrieval. What truly makes this production-ready is making sure it's permissioned and that the agent has the proper permissions to gain this insight. Tenant isolation ensures the agent cannot retrieve or return information belonging to another customer. By having tenant isolation, this is scoped to the user at hand.
 
 ## Run locally
 
@@ -73,19 +123,30 @@ a customer issue.
 
 ## Configuration
 
-| Variable | Used by | Purpose |
-| --- | --- | --- |
-| `AI_GATEWAY_API_KEY` | Next.js server | Authenticates model requests through Vercel AI Gateway |
-| `AI_MODEL` | Next.js server | Selects the gateway model |
-| `SUPPORT_API_URL` | Next.js server | Locates the FastAPI analyzer |
-| `CHAT_RATE_LIMIT_STORE` | Next.js server | Uses local memory in development or Upstash in production |
-| `CHAT_ALLOWED_ORIGINS` | Next.js server | Exact origins allowed to submit chat requests |
-| `CHAT_HASH_SECRET` | Next.js server | HMAC-hashes anonymous session and IP limiter keys |
-| `UPSTASH_REDIS_REST_URL` | Next.js server | Production Upstash endpoint |
-| `UPSTASH_REDIS_REST_TOKEN` | Next.js server | Production Upstash credential |
+
+| Variable                   | Used by        | Purpose                                                   |
+| -------------------------- | -------------- | --------------------------------------------------------- |
+| `AI_GATEWAY_API_KEY`       | Next.js server | Authenticates model requests through Vercel AI Gateway    |
+| `AI_MODEL`                 | Next.js server | Selects the gateway model                                 |
+| `BRAINTRUST_API_KEY`       | Next.js server | Authenticates AI tracing with Braintrust                  |
+| `SUPPORT_API_URL`          | Next.js server | Locates the FastAPI analyzer                              |
+| `CHAT_RATE_LIMIT_STORE`    | Next.js server | Uses local memory in development or Upstash in production |
+| `CHAT_ALLOWED_ORIGINS`     | Next.js server | Exact origins allowed to submit chat requests             |
+| `CHAT_HASH_SECRET`         | Next.js server | HMAC-hashes anonymous session and IP limiter keys         |
+| `UPSTASH_REDIS_REST_URL`   | Next.js server | Production Upstash endpoint                               |
+| `UPSTASH_REDIS_REST_TOKEN` | Next.js server | Production Upstash credential                             |
+
 
 These values remain server-side and are never sent to the browser. In production,
 deploy FastAPI separately and set `SUPPORT_API_URL` to its HTTPS origin.
+
+### Observability
+
+Braintrust auto-instrumentation traces AI SDK model calls and tool execution under the
+`Asterly` project, including latency, token usage, and failures. Configure
+`BRAINTRUST_API_KEY` in the server environment; local Braintrust setup can also load it
+from the repository-level `.env.braintrust` file. Treat traced customer messages as
+sensitive support data and apply appropriate access, retention, and redaction controls.
 
 ### Anonymous chat protection
 

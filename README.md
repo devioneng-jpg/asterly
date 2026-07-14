@@ -10,8 +10,6 @@ Asterly addresses this by extracting structured facts from the customer’s curr
 
 Asterly is supported by an extensible knowledge base that can grow alongside the product, its customers, and its support processes.
 
-
-
 ## Architecture
 
 ```mermaid
@@ -77,7 +75,7 @@ clarification requirement.
 
 ## Production Considerations
 
-1. RAG Pipeline - in many enterprise organizations, a knowledge base will have many more documents and edge cases the system must handle. In a production deployment, I'm building a RAG pipeline that supports this agent for a few reasons. One, so that every response is grounded in information from the knowledge base. This allows the agent to have relevant product and policy context. Two, so the response generated can be as accurate as possible and allow for fewer turns in responses.
+1. RAG Pipeline - in enterprise organizations, a knowledge base will have many more documents and edge cases the system must handle. In a production deployment, I'm building a RAG pipeline that supports this agent for a few reasons. One, so that every response is grounded in information from the knowledge base. This allows the agent to have relevant product and policy context. Two, so the response generated can be as accurate as possible and allow for fewer turns in responses.
 2. Human-in-the-loop Review - In many customer support use cases, there are instances where it just makes sense to have humans in the loop. This could be for information related to privacy, returns, or protecting reputational risk. The best part is having a classification component that allows us to decide what that would be. In many customer support use cases, we want to protect the customer experience and reduce avoidable damage to NPS or CSAT. Classification is a great start, but alone there's a chance that it isn't enough. This is why the human is important.
 3. User Identity and Contextual Memory - "Are you following up on your most recent order?" - By building in user identity and contextual memory, you can cut down on system clarification and personalize support without having to guess. In most cases, solutions are built by making sure a user is verified, evaluating recent support interactions, and allowing for scoped retrieval. What truly makes this production-ready is making sure it's permissioned and that the agent has the proper permissions to gain this insight. Tenant isolation ensures the agent cannot retrieve or return information belonging to another customer. By having tenant isolation, this is scoped to the user at hand.
 
@@ -172,6 +170,29 @@ npm run test:e2e
 npm run lint
 npm run build
 ```
+
+## Evals
+
+The deterministic Python suite proves that validated `CaseFacts` produce the correct
+policy decision. The model-quality suite tests the probabilistic boundary separately:
+whether the configured LLM extracts the complete facts, preserves unknown values as
+`null`, quotes valid evidence, and produces the expected downstream rule and escalation.
+It runs 29 hand-authored cases through the production system prompt and tool schema.
+
+```bash
+cd web
+npm run eval:extraction
+```
+
+Set `AI_GATEWAY_API_KEY` and `AI_MODEL` in `web/.env.local` before running it. The
+command prints per-field and policy metrics and writes a JSON report under
+`web/evals/results/`. If `BRAINTRUST_API_KEY` is set, it also records the run and scores
+as an `Asterly` Braintrust Eval. Without an AI Gateway key, it exits successfully with
+a clear skipped message and spends no credits.
+
+Live extraction evals are intentionally excluded from `npm test` and default CI. The
+manual **Model extraction evals** GitHub Actions workflow is the only CI path that uses
+the `AI_GATEWAY_API_KEY` repository secret and uploads the JSON report.
 
 The default Playwright suite does not spend AI Gateway credits. It runs a scripted local
 AI SDK model, starts the real FastAPI service, and verifies the complete browser → Next.js

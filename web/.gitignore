@@ -14,6 +14,8 @@
 /coverage
 /playwright-report/
 /test-results/
+/evals/results/*.json
+!/evals/results/.gitkeep
 
 # next.js
 /.next/

@@ -26,7 +26,7 @@ import {
 const MAX_MESSAGES = 12;
 const MAX_ISSUE_LENGTH = 4_000;
 
-const SYSTEM_PROMPT = `You are Asterly Support, a concise customer support assistant.
+export const SYSTEM_PROMPT = `You are Asterly Support, a concise customer support assistant.
 
 Rules:
 - You must use the analyzeSupportIssue tool before answering every new customer issue.

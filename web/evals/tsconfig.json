@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "incremental": false
+  },
+  "include": [
+    "./extraction-eval.ts",
+    "../app/api/chat/handler.ts",
+    "../lib/**/*.ts"
+  ],
+  "exclude": ["../node_modules", "../**/*.test.ts", "../e2e"]
+}

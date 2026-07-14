@@ -12,7 +12,8 @@
     "test:integration": "vitest run app/api/chat/handler.integration.test.ts",
     "test:component": "vitest run components",
     "test:e2e": "playwright test",
-    "test:e2e:install": "playwright install chromium"
+    "test:e2e:install": "playwright install chromium",
+    "eval:extraction": "tsx evals/extraction-eval.ts"
   },
   "dependencies": {
     "@ai-sdk/react": "^4.0.23",
@@ -34,9 +35,11 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.0.3",
+    "dotenv": "17.4.2",
     "eslint": "^9",
     "eslint-config-next": "16.2.10",
     "jsdom": "^29.1.1",
+    "tsx": "4.23.1",
     "typescript": "^5",
     "vitest": "^4.1.10"
   }

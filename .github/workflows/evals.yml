@@ -1,0 +1,58 @@
+name: Model extraction evals
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Vercel AI Gateway model ID (match production AI_MODEL)
+        required: true
+        default: openai/gpt-5-mini
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  extraction:
+    name: LLM fact extraction
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+      AI_MODEL: ${{ inputs.model }}
+      BRAINTRUST_API_KEY: ${{ secrets.BRAINTRUST_API_KEY }}
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install Python dependencies
+        run: python -m pip install --requirement requirements.txt
+
+      - name: Install web dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Run extraction evaluation
+        working-directory: web
+        run: npm run eval:extraction
+
+      - name: Upload evaluation report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: extraction-eval-report
+          path: web/evals/results/*.json
+          if-no-files-found: warn
+          retention-days: 30
